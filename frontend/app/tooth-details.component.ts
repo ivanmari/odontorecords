@@ -12,6 +12,8 @@ import { PracticeEdit } from './practice-edit.component'
 	<div *ngIf="patientId">
 	<h1> T {{ toothId }} </h1>
 
+			<div *ngIf="errorMessage" style="color: red;">{{errorMessage}}</div>
+
 			<div *ngIf="toothPractices">
 
 				<div *ngFor= "let face of faces">
@@ -91,6 +93,8 @@ export class ToothDetails implements OnChanges{
 	
 	toothPractices: { [face: string]: Practice[] };
 
+	errorMessage: string = null;
+
 	isUpdate: boolean = true;
 	selectedPractice: Practice;
 	selectedFace: string;
@@ -99,7 +103,17 @@ export class ToothDetails implements OnChanges{
 	
 	getPractices() {
 		this.patientService.getToothPractices(this.patientId, this.toothId)
-						   .subscribe(p => this.toothPractices = p);
+						   .subscribe({
+							   next: p => {
+								   this.toothPractices = p;
+								   this.errorMessage = null;
+							   },
+							   error: err => {
+								   this.toothPractices = null;
+								   this.errorMessage = `Could not load practices for tooth ${this.toothId}: ${err?.message || 'unknown error'}`;
+								   console.error("Error loading tooth practices", err);
+							   }
+						   });
 	}
 	
 	ngOnChanges(changes : SimpleChanges) {

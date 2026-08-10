@@ -3,6 +3,7 @@ package odontograme.service;
 import odontograme.bookkeeping.Charge;
 import odontograme.patientrecords.Practice;
 import odontograme.repository.PracticeRepository;
+import odontograme.rest.exceptions.InvalidInputException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -65,24 +66,23 @@ public class PracticeServiceImpl implements PracticeService {
 
     @Override
     public void updatePractice(Optional<Practice> practice) {
-        practice.ifPresent(p -> {
-            Optional<Practice> oldPracticeOpt = practiceRepository.findById(p.getId());
-            boolean shouldCreateCharge = false;
-            if (oldPracticeOpt.isPresent()) {
-                Practice oldPractice = oldPracticeOpt.get();
-                if (!oldPractice.getDone() && p.getDone()) {
-                    inventoryService.consumeSupplies(p.getUsedSupplies());
-                    shouldCreateCharge = true;
-                }
-            } else if (p.getDone()) {
+        Practice p = practice.orElseThrow(() -> new InvalidInputException("Practice data is missing from the request"));
+        Optional<Practice> oldPracticeOpt = practiceRepository.findById(p.getId());
+        boolean shouldCreateCharge = false;
+        if (oldPracticeOpt.isPresent()) {
+            Practice oldPractice = oldPracticeOpt.get();
+            if (!oldPractice.getDone() && p.getDone()) {
                 inventoryService.consumeSupplies(p.getUsedSupplies());
                 shouldCreateCharge = true;
             }
-            practiceRepository.save(p);
-            if (shouldCreateCharge && p.getPrice() > 0) {
-                createChargeForPractice(p);
-            }
-        });
+        } else if (p.getDone()) {
+            inventoryService.consumeSupplies(p.getUsedSupplies());
+            shouldCreateCharge = true;
+        }
+        practiceRepository.save(p);
+        if (shouldCreateCharge && p.getPrice() > 0) {
+            createChargeForPractice(p);
+        }
     }
 
     @Override

@@ -1,4 +1,5 @@
 import { Component, OnInit } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { PatientService } from './patient.service';
 import { PatientBasicInfo } from './patientbasic';
 import { Charge } from './charge';
@@ -188,14 +189,22 @@ export class AccountingComponent implements OnInit {
   newCharge: Partial<Charge> = { charge: 0, details: '', deliveryDate: new Date() };
   newInstallment: Partial<Installment> = { amount: 0, paymentDay: new Date() };
 
-  constructor(private patientService: PatientService) {}
+  constructor(private patientService: PatientService, private snackBar: MatSnackBar) {}
+
+  private showError(action: string, error: any) {
+    console.error(`${action} failed`, error);
+    this.snackBar.open(`${action} failed: ${error?.message || 'unknown error'}`, 'Close', { duration: 5000 });
+  }
 
   ngOnInit() {}
 
   onSearch(event: Event) {
     const term = (event.target as HTMLInputElement).value;
     if (term.trim()) {
-      this.patientService.getPatients(term).subscribe(data => this.patients = data);
+      this.patientService.getPatients(term).subscribe({
+        next: data => this.patients = data,
+        error: err => this.showError('Patient search', err)
+      });
     } else {
       this.patients = [];
     }
@@ -211,15 +220,33 @@ export class AccountingComponent implements OnInit {
 
   loadHistory() {
     this.patientService.getCharges(this.selectedPatientId)
-      .subscribe(data => this.charges = data);
+      .subscribe({
+        next: data => this.charges = data,
+        error: err => {
+          this.charges = [];
+          this.showError('Loading charges', err);
+        }
+      });
 
     this.patientService.getInstallments(this.selectedPatientId)
-      .subscribe(data => this.installments = data);
+      .subscribe({
+        next: data => this.installments = data,
+        error: err => {
+          this.installments = [];
+          this.showError('Loading payments', err);
+        }
+      });
 
     this.patientService.getPatientPractices(this.selectedPatientId)
-      .subscribe(data => {
-        const content = (data as any).content || data;
-        this.practices = content.filter(p => p.done);
+      .subscribe({
+        next: data => {
+          const content = (data as any).content || data;
+          this.practices = content.filter(p => p.done);
+        },
+        error: err => {
+          this.practices = [];
+          this.showError('Loading practices', err);
+        }
       });
   }
 
@@ -235,11 +262,14 @@ export class AccountingComponent implements OnInit {
 
   addCharge() {
     this.patientService.addCharge(this.selectedPatientId, this.newCharge)
-      .subscribe(() => {
-        this.showAddCharge = false;
-        this.newCharge = { charge: 0, details: '', deliveryDate: new Date() };
-        this.loadHistory();
-        this.refreshPatientBalance();
+      .subscribe({
+        next: () => {
+          this.showAddCharge = false;
+          this.newCharge = { charge: 0, details: '', deliveryDate: new Date() };
+          this.loadHistory();
+          this.refreshPatientBalance();
+        },
+        error: err => this.showError('Adding charge', err)
       });
   }
 
@@ -251,11 +281,14 @@ export class AccountingComponent implements OnInit {
       }
     }
     this.patientService.addInstallment(this.selectedPatientId, this.newInstallment)
-      .subscribe(() => {
-        this.showAddInstallment = false;
-        this.newInstallment = { amount: 0, paymentDay: new Date() };
-        this.loadHistory();
-        this.refreshPatientBalance();
+      .subscribe({
+        next: () => {
+          this.showAddInstallment = false;
+          this.newInstallment = { amount: 0, paymentDay: new Date() };
+          this.loadHistory();
+          this.refreshPatientBalance();
+        },
+        error: err => this.showError('Adding payment', err)
       });
   }
 
@@ -263,7 +296,10 @@ export class AccountingComponent implements OnInit {
     const patient = this.patients.find(p => p.id === this.selectedPatientId);
     if (patient) {
       this.patientService.getBalance(this.selectedPatientId)
-        .subscribe(balance => (patient as any).balance = balance);
+        .subscribe({
+          next: balance => (patient as any).balance = balance,
+          error: err => this.showError('Loading balance', err)
+        });
     }
   }
 }

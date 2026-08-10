@@ -9,6 +9,7 @@ import odontograme.patientrecords.odontogram.Tooth;
 import odontograme.patientrecords.odontogram.ToothStatusEvent;
 import odontograme.repository.PracticeCodesRepository;
 import odontograme.service.PracticeService;
+import odontograme.rest.exceptions.InvalidInputException;
 import odontograme.viewmodel.patientrecordview.PatientBasicInfo;
 import odontograme.viewmodel.patientrecordview.PatientFullInfo;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -60,7 +62,8 @@ class PatientController {
 
     @RequestMapping(value = "/patient/{id}", method = RequestMethod.GET)
     public PatientFullInfo getPatientById(@PathVariable String id) {
-        return patientService.findByPatientId(id).map(PatientFullInfo::new).orElseThrow(PatientIdNotFoundException::new);
+        return patientService.findByPatientId(id).map(PatientFullInfo::new)
+                .orElseThrow(() -> new PatientIdNotFoundException(id));
     }
 
 
@@ -80,62 +83,53 @@ class PatientController {
 
     @RequestMapping(value = "/patient", method = RequestMethod.POST)
     ResponseEntity<?> createPatientInfo(@RequestBody PatientFullInfo patientFullInfo) {
-        ResponseEntity responseEntity = ResponseEntity.noContent().build();
-
-        if (patientFullInfo != null) {
-            patientService.addPatient(patientFullInfo.getPatient(accountService,practiceService));
-
-            URI location = ServletUriComponentsBuilder
-                    .fromCurrentRequest().path("/{id}")
-                    .buildAndExpand(patientFullInfo.getId()).toUri();
-
-            responseEntity = ResponseEntity.created(location).build();
+        if (patientFullInfo == null) {
+            throw new InvalidInputException("Patient data is missing from the request");
         }
-        return responseEntity;
+        patientService.addPatient(patientFullInfo.getPatient(accountService, practiceService));
+
+        URI location = ServletUriComponentsBuilder
+                .fromCurrentRequest().path("/{id}")
+                .buildAndExpand(patientFullInfo.getId()).toUri();
+
+        return ResponseEntity.created(location).build();
     }
 
     @RequestMapping(value = "/patient", method = RequestMethod.PUT)
     ResponseEntity<?> updateContactPatientInfo(@RequestBody PatientFullInfo patientFullInfo) {
-        ResponseEntity responseEntity = ResponseEntity.noContent().build();
-
-        if (patientFullInfo != null) {
-            patientService.updatePatient(patientFullInfo.getPatient(accountService, practiceService));
-
-            URI location = ServletUriComponentsBuilder
-                    .fromCurrentRequest().path("/{id}")
-                    .buildAndExpand(patientFullInfo.getId()).toUri();
-
-            responseEntity = ResponseEntity.created(location).build();
+        if (patientFullInfo == null) {
+            throw new InvalidInputException("Patient data is missing from the request");
         }
-        return responseEntity;
+        patientService.updatePatient(patientFullInfo.getPatient(accountService, practiceService));
+
+        URI location = ServletUriComponentsBuilder
+                .fromCurrentRequest().path("/{id}")
+                .buildAndExpand(patientFullInfo.getId()).toUri();
+
+        return ResponseEntity.created(location).build();
     }
 
     @RequestMapping(value = "/patient/{patientId}/tooth/{toothId}/status", method = RequestMethod.PUT)
     public ResponseEntity<?> updateToothStatus(@PathVariable String patientId, @PathVariable int toothId, @RequestParam Tooth.ToothStatus status, @RequestParam boolean planned, @RequestParam(required = false) String date) {
-        Instant instant = null;
-        if (date != null && !date.isEmpty()) {
-            try {
-                instant = Instant.parse(date);
-            } catch (Exception e) {
-                return ResponseEntity.badRequest().body("Invalid date format. Expected ISO-8601.");
-            }
-        }
-        patientService.updateToothStatus(patientId, toothId, status, planned, instant);
+        patientService.updateToothStatus(patientId, toothId, status, planned, parseDate(date));
         return ResponseEntity.ok().build();
     }
 
     @RequestMapping(value = "/patient/{patientId}/tooth/{toothId}/face/{faceName}", method = RequestMethod.PUT)
     public ResponseEntity<?> updateToothFaceStatus(@PathVariable String patientId, @PathVariable int toothId, @PathVariable String faceName, @RequestParam boolean filled, @RequestParam boolean planned, @RequestParam(required = false) String date) {
-        Instant instant = null;
-        if (date != null && !date.isEmpty()) {
-            try {
-                instant = Instant.parse(date);
-            } catch (Exception e) {
-                return ResponseEntity.badRequest().body("Invalid date format. Expected ISO-8601.");
-            }
-        }
-        patientService.updateToothFaceStatus(patientId, toothId, faceName, filled, planned, instant);
+        patientService.updateToothFaceStatus(patientId, toothId, faceName, filled, planned, parseDate(date));
         return ResponseEntity.ok().build();
+    }
+
+    private Instant parseDate(String date) {
+        if (date == null || date.isEmpty()) {
+            return null;
+        }
+        try {
+            return Instant.parse(date);
+        } catch (DateTimeParseException e) {
+            throw new InvalidInputException("Invalid date format. Expected ISO-8601: " + date, e);
+        }
     }
 
     @RequestMapping(value = "/patient/{patientId}/tooth/{toothId}/faces", method = RequestMethod.PUT)

@@ -3,6 +3,7 @@ package odontograme.patientrecords;
 import odontograme.service.AccountService;
 import odontograme.bookkeeping.Charge;
 import odontograme.bookkeeping.Installment;
+import odontograme.bookkeeping.exceptions.ChargeIdNotFoundException;
 import odontograme.bookkeeping.exceptions.InstallmentPresentException;
 import odontograme.bookkeeping.exceptions.InstallmentIdNotFoundException;
 import odontograme.patientrecords.odontogram.Mouth;
@@ -150,9 +151,10 @@ public class Patient {
         account.addCharge(charge);
     }
 
-    public void removeCharge(String chargeId) throws InstallmentPresentException
+    public void removeCharge(String chargeId) throws InstallmentPresentException, ChargeIdNotFoundException
     {
-        account.removeCharge(account.findChargeById(chargeId));
+        account.removeCharge(Optional.of(account.findChargeById(chargeId)
+                .orElseThrow(() -> new ChargeIdNotFoundException(chargeId))));
     }
 
     public void addInstallment(Installment installment)
@@ -162,7 +164,8 @@ public class Patient {
 
     public void removeInstallment(String installmentId) throws InstallmentIdNotFoundException
     {
-        account.removeInstallment(account.findInstallmentById(installmentId));
+        account.removeInstallment(Optional.of(account.findInstallmentById(installmentId)
+                .orElseThrow(() -> new InstallmentIdNotFoundException(installmentId))));
     }
 
     public Mouth getMouth() {

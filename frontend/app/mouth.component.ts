@@ -7,6 +7,7 @@
 import { Component, EventEmitter, Input, SimpleChanges } from '@angular/core';
 import { OnInit } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { ToothEditDialog } from './tooth-edit-dialog.component';
 
 import { PatientService } from './patient.service'
@@ -135,8 +136,14 @@ export class Mouth
 
 	getMouth(patientId : string){
 			this.patientService.getMouth(patientId)
-							.subscribe(
-							m => this.mouthData = m);
+							.subscribe({
+								next: m => this.mouthData = m,
+								error: err => {
+									this.mouthData = null;
+									console.error("Error loading patient odontogram", err);
+									this.snackBar.open(`Could not load the odontogram: ${err?.message || 'unknown error'}`, 'Close', { duration: 5000 });
+								}
+							});
 	}
 	
 	ngOnChanges(changes : SimpleChanges) {
@@ -212,7 +219,7 @@ export class Mouth
 	}
 	
 	
-	constructor(private patientService : PatientService, private dialog: MatDialog)
+	constructor(private patientService : PatientService, private dialog: MatDialog, private snackBar: MatSnackBar)
 	{
 	}
 }

@@ -168,23 +168,32 @@ export class InventoryListComponent implements OnInit {
   }
 
   loadSupplies() {
-    this.inventoryService.getAllSupplies().subscribe(data => {
-      this.supplies = data;
+    this.inventoryService.getAllSupplies().subscribe({
+      next: data => this.supplies = data,
+      error: err => this.showError('Loading supplies', err)
     });
   }
 
+  private showError(action: string, error: any) {
+    console.error(`${action} failed`, error);
+    this.snackBar.open(`${action} failed: ${error?.message || 'unknown error'}`, 'Close', { duration: 5000 });
+  }
+
   saveNewSupply() {
-    this.inventoryService.addOrUpdateSupply(this.newSupply).subscribe(() => {
-      this.snackBar.open('Supply added successfully', 'Close', { duration: 3000 });
-      this.showAddForm = false;
-      this.newSupply = {
-        name: '',
-        category: DentalSupplyCategory.Resin,
-        quantity: 0,
-        purchaseCost: 0,
-        usesPerUnit: 1
-      };
-      this.loadSupplies();
+    this.inventoryService.addOrUpdateSupply(this.newSupply).subscribe({
+      next: () => {
+        this.snackBar.open('Supply added successfully', 'Close', { duration: 3000 });
+        this.showAddForm = false;
+        this.newSupply = {
+          name: '',
+          category: DentalSupplyCategory.Resin,
+          quantity: 0,
+          purchaseCost: 0,
+          usesPerUnit: 1
+        };
+        this.loadSupplies();
+      },
+      error: err => this.showError('Adding supply', err)
     });
   }
 
@@ -193,10 +202,13 @@ export class InventoryListComponent implements OnInit {
   }
 
   saveEdit(supply: DentalSupply) {
-    this.inventoryService.addOrUpdateSupply(supply).subscribe(() => {
-      this.snackBar.open('Supply updated successfully', 'Close', { duration: 3000 });
-      this.editingSupplyId = null;
-      this.loadSupplies();
+    this.inventoryService.addOrUpdateSupply(supply).subscribe({
+      next: () => {
+        this.snackBar.open('Supply updated successfully', 'Close', { duration: 3000 });
+        this.editingSupplyId = null;
+        this.loadSupplies();
+      },
+      error: err => this.showError('Updating supply', err)
     });
   }
 
