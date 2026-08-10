@@ -5,6 +5,7 @@ import { Tooth, ToothFace } from './mouthdata';
 import { Practice } from './practice';
 import { PracticeDialog } from './practice-dialog.component';
 import { forkJoin, of, Observable } from 'rxjs';
+import { toothFaceColor, toothMarkerColor, HEALTHY_COLOR } from './tooth-colors';
 import { switchMap } from 'rxjs/operators';
 
 @Component({
@@ -23,15 +24,15 @@ import { switchMap } from 'rxjs/operators';
               <polygon points="0,0 5,5 5,15 0,20" [attr.fill]="getFaceColor('Distal')" stroke="navy" stroke-width="0.5" (click)="toggleFace('Distal')"></polygon>
 
               <g *ngIf="data.tooth.status === 'Removed'">
-                <line x1="0" y1="0" x2="20" y2="20" [attr.stroke]="data.tooth.planned ? 'blue' : 'red'" stroke-width="1"></line>
-                <line x1="20" y1="0" x2="0" y2="20" [attr.stroke]="data.tooth.planned ? 'blue' : 'red'" stroke-width="1"></line>
+                <line x1="0" y1="0" x2="20" y2="20" [attr.stroke]="markerColor" stroke-width="1"></line>
+                <line x1="20" y1="0" x2="0" y2="20" [attr.stroke]="markerColor" stroke-width="1"></line>
               </g>
-              <circle *ngIf="data.tooth.status === 'Crown'" cx="10" cy="10" r="12" fill="none" [attr.stroke]="data.tooth.planned ? 'blue' : 'red'" stroke-width="1"></circle>
-              <text *ngIf="data.tooth.status === 'Implant'" x="2" y="12" [attr.fill]="data.tooth.planned ? 'blue' : 'red'" style="font-size: 6px; font-weight: bold;">IMP</text>
+              <circle *ngIf="data.tooth.status === 'Crown'" cx="10" cy="10" r="12" fill="none" [attr.stroke]="markerColor" stroke-width="1"></circle>
+              <text *ngIf="data.tooth.status === 'Implant'" x="2" y="12" [attr.fill]="markerColor" style="font-size: 6px; font-weight: bold;">IMP</text>
 
-              <line *ngIf="data.tooth.status === 'BridgeStart'" x1="10" y1="-5" x2="25" y2="-5" [attr.stroke]="data.tooth.planned ? 'blue' : 'red'" stroke-width="2"></line>
-              <line *ngIf="data.tooth.status === 'BridgeIntermediate'" x1="-5" y1="-5" x2="25" y2="-5" [attr.stroke]="data.tooth.planned ? 'blue' : 'red'" stroke-width="2"></line>
-              <line *ngIf="data.tooth.status === 'BridgeEnd'" x1="-5" y1="-5" x2="10" y2="-5" [attr.stroke]="data.tooth.planned ? 'blue' : 'red'" stroke-width="2"></line>
+              <line *ngIf="data.tooth.status === 'BridgeStart'" x1="10" y1="-5" x2="25" y2="-5" [attr.stroke]="markerColor" stroke-width="2"></line>
+              <line *ngIf="data.tooth.status === 'BridgeIntermediate'" x1="-5" y1="-5" x2="25" y2="-5" [attr.stroke]="markerColor" stroke-width="2"></line>
+              <line *ngIf="data.tooth.status === 'BridgeEnd'" x1="-5" y1="-5" x2="10" y2="-5" [attr.stroke]="markerColor" stroke-width="2"></line>
             </g>
           </svg>
         </div>
@@ -151,14 +152,14 @@ export class ToothEditDialog implements OnInit {
     });
   }
 
+  get markerColor(): string {
+    return toothMarkerColor(!!this.data.tooth.planned);
+  }
+
   getFaceColor(faceName: string): string {
-    if (!this.data.tooth.faces) return 'white';
+    if (!this.data.tooth.faces) return HEALTHY_COLOR;
     const face = this.data.tooth.faces.find(f => f.faceName === faceName);
-    if (face && face.filled) {
-      const isPlanned = !!face.planned;
-      return isPlanned ? 'blue' : 'red';
-    }
-    return 'white';
+    return face ? toothFaceColor(face) : HEALTHY_COLOR;
   }
 
   toggleFace(faceName: string) {
