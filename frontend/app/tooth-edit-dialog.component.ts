@@ -1,5 +1,6 @@
 import { Component, Inject, OnInit } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef, MatDialog } from '@angular/material/dialog';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { PatientService } from './patient.service';
 import { Tooth, ToothFace } from './mouthdata';
 import { Practice } from './practice';
@@ -125,7 +126,8 @@ export class ToothEditDialog implements OnInit {
     public dialogRef: MatDialogRef<ToothEditDialog>,
     @Inject(MAT_DIALOG_DATA) public data: { tooth: Tooth, patientId: string },
     private patientService: PatientService,
-    private dialog: MatDialog
+    private dialog: MatDialog,
+    private snackBar: MatSnackBar
   ) {
     console.log("Opening ToothEditDialog for tooth:", data.tooth.toothNumber);
   }
@@ -136,18 +138,24 @@ export class ToothEditDialog implements OnInit {
   }
 
   loadToothHistory() {
-    this.patientService.getPatientPractices(this.data.patientId).subscribe(practices => {
-      this.toothPractices = (practices || []).filter(p => {
-        if (!p.affectedPieces) return false;
-        // Check if tooth number is in affectedPieces
-        const toothNumStr = this.data.tooth.toothNumber.toString();
-        const parts = p.affectedPieces.split(',').map(s => s.trim());
-        return parts.some(part => {
-           // Match exactly the tooth number or tooth number followed by a non-digit
-           const match = part.match(/^(\d+)/);
-           return match && match[1] === toothNumStr;
+    this.patientService.getPatientPractices(this.data.patientId).subscribe({
+      next: practices => {
+        this.toothPractices = (practices || []).filter(p => {
+          if (!p.affectedPieces) return false;
+          // Check if tooth number is in affectedPieces
+          const toothNumStr = this.data.tooth.toothNumber.toString();
+          const parts = p.affectedPieces.split(',').map(s => s.trim());
+          return parts.some(part => {
+             // Match exactly the tooth number or tooth number followed by a non-digit
+             const match = part.match(/^(\d+)/);
+             return match && match[1] === toothNumStr;
+          });
         });
-      });
+      },
+      error: err => {
+        this.toothPractices = [];
+        this.showError('Loading clinical history', err);
+      }
     });
   }
 
@@ -225,8 +233,13 @@ export class ToothEditDialog implements OnInit {
   saveStatus() {
     this.applyOdontogramChanges().subscribe({
       next: () => this.dialogRef.close(true),
-      error: () => this.dialogRef.close(true)
+      error: err => this.showError('Saving tooth status', err)
     });
+  }
+
+  private showError(action: string, error: any) {
+    console.error(`${action} failed`, error);
+    this.snackBar.open(`${action} failed: ${error?.message || 'unknown error'}`, 'Close', { duration: 5000 });
   }
 
   saveAsPractice() {
@@ -275,7 +288,7 @@ export class ToothEditDialog implements OnInit {
           switchMap(() => this.applyOdontogramChanges())
         ).subscribe({
           next: () => this.dialogRef.close(true),
-          error: () => this.dialogRef.close(true)
+          error: err => this.showError('Saving practice', err)
         });
       }
     });

@@ -30,14 +30,13 @@ public class PracticeController {
         Practice practice = input.getPractice();
         practiceService.addPractice(practice);
 
-        if (practice.getId() != null) {
-            URI location = ServletUriComponentsBuilder
-                    .fromCurrentRequest().path("/{id}")
-                    .buildAndExpand(practice.getId()).toUri();
-            return ResponseEntity.created(location).build();
-        } else {
-            return ResponseEntity.notFound().build();
+        if (practice.getId() == null) {
+            throw new IllegalStateException("Practice was not persisted for patient " + patientId);
         }
+        URI location = ServletUriComponentsBuilder
+                .fromCurrentRequest().path("/{id}")
+                .buildAndExpand(practice.getId()).toUri();
+        return ResponseEntity.created(location).build();
     }
 
 }

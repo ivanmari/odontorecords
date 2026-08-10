@@ -3,6 +3,8 @@ package odontograme.service;
 import odontograme.inventory.DentalSupply;
 import odontograme.patientrecords.Practice;
 import odontograme.repository.DentalSupplyRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -11,6 +13,8 @@ import java.util.Optional;
 
 @Service
 public class InventoryServiceImpl implements InventoryService {
+
+    private static final Logger log = LoggerFactory.getLogger(InventoryServiceImpl.class);
 
     private final DentalSupplyRepository dentalSupplyRepository;
 
@@ -24,6 +28,9 @@ public class InventoryServiceImpl implements InventoryService {
         for (Practice.UsedSupply supply : supplies) {
             if (supply.getDentalSupplyId() != null) {
                 Optional<DentalSupply> dbSupplyOpt = dentalSupplyRepository.findById(supply.getDentalSupplyId());
+                if (dbSupplyOpt.isEmpty()) {
+                    log.warn("Cannot consume unknown dental supply {}", supply.getDentalSupplyId());
+                }
                 dbSupplyOpt.ifPresent(dbSupply -> {
                     int consumedUses = supply.getUses();
                     int currentUses = dbSupply.getCurrentUses();

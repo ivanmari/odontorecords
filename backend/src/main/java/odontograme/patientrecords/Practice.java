@@ -3,6 +3,8 @@ package odontograme.patientrecords;
 import odontograme.inventory.DentalSupply;
 import odontograme.patientrecords.odontogram.Tooth;
 import org.bson.types.ObjectId;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.Field;
@@ -55,6 +57,8 @@ public class Practice {
         Bridge,
         Cleaning
     }
+
+    private static final Logger log = LoggerFactory.getLogger(Practice.class);
 
     @Id
     private ObjectId id;
@@ -326,10 +330,13 @@ public class Practice {
                             case "D": ap.faces.add(Tooth.ToothFaceName.Distal); break;
                             case "L": ap.faces.add(Tooth.ToothFaceName.Lingual); break;
                             case "V": ap.faces.add(Tooth.ToothFaceName.Vestibular); break;
+                            default: log.warn("Ignoring unknown tooth face '{}' in affected piece '{}'", face, piece);
                         }
                     }
                 }
                 result.add(ap);
+            } else {
+                log.warn("Ignoring unparseable affected piece '{}' of practice {}", piece, getId());
             }
         }
         return result;

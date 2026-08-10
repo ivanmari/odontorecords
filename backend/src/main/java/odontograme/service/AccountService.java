@@ -2,6 +2,7 @@ package odontograme.service;
 
 import odontograme.bookkeeping.Charge;
 import odontograme.bookkeeping.Installment;
+import odontograme.bookkeeping.exceptions.ChargeIdNotFoundException;
 import odontograme.bookkeeping.exceptions.InstallmentIdNotFoundException;
 import odontograme.bookkeeping.exceptions.InstallmentPresentException;
 import odontograme.patientrecords.Practice;
@@ -17,7 +18,7 @@ public interface AccountService {
 
     void addCharge(Charge charge);
 
-    void removeCharge(Optional<Charge> charge) throws InstallmentPresentException;
+    void removeCharge(Optional<Charge> charge) throws InstallmentPresentException, ChargeIdNotFoundException;
 
     void addInstallment(Installment i);
 

@@ -1,7 +1,9 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
+import { Observable } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
+
+import { handleHttpError } from './http-error';
 
 import { Patient } from './patient';
 import { PatientBasicInfo } from './patientbasic';
@@ -23,14 +25,20 @@ export class PatientService {
   public getAllPatients(): Observable<PatientBasicInfo[]> {
     console.log("Getting all patients");
     return this.http.get<any>(this.baseUrl + this.patientsUrl)
-      .pipe(map(response => response.content));
+      .pipe(
+        map(response => response.content),
+        catchError(this.handleError)
+      );
   }
 
   public getPatients(lastName: string): Observable<PatientBasicInfo[]> {
     console.log("Getting patients with surname " + lastName);
     const params = new HttpParams().set('name', lastName);
     return this.http.get<any>(this.baseUrl + this.patientUrl, { params })
-      .pipe(map(response => response.content));
+      .pipe(
+        map(response => response.content),
+        catchError(this.handleError)
+      );
   }
 
   public getPatient(id: string): Observable<Patient> {
@@ -215,9 +223,6 @@ export class PatientService {
   }
 
   private handleError(error: any) {
-    console.error("An error occurred", error);
-    let errMsg = (error.message) ? error.message :
-      error.status ? `${error.status} - ${error.statusText}` : 'Server error';
-    return throwError(() => new Error(errMsg));
+    return handleHttpError('Patient service request')(error);
   }
 }

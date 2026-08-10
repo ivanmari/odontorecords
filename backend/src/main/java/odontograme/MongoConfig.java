@@ -9,6 +9,8 @@ import com.mongodb.client.MongoClients;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.mongodb.config.AbstractMongoClientConfiguration;
 import org.springframework.data.mongodb.repository.config.EnableMongoRepositories;
@@ -19,6 +21,8 @@ import org.springframework.data.mongodb.repository.config.EnableMongoRepositorie
 @Configuration
 @EnableMongoRepositories
 public class MongoConfig extends AbstractMongoClientConfiguration {
+
+    private static final Logger log = LoggerFactory.getLogger(MongoConfig.class);
 
     @Override
     protected String getDatabaseName() {
@@ -42,15 +46,11 @@ public class MongoConfig extends AbstractMongoClientConfiguration {
             String password = System.getenv("MONGODB_PASSWORD");
             if (password == null || password.isBlank()) {
                 // Fallback to local if password is missing to allow context startup
+                log.warn("MONGODB_PASSWORD is not set; falling back to a local MongoDB instance");
                 connectionString = "mongodb://localhost:27017/" + getDatabaseName();
                 return MongoClients.create(connectionString);
             }
-            String encodedPassword;
-            try {
-                encodedPassword = URLEncoder.encode(password, StandardCharsets.UTF_8.name());
-            } catch (Exception e) {
-                encodedPassword = password;
-            }
+            String encodedPassword = URLEncoder.encode(password, StandardCharsets.UTF_8);
             connectionString = "mongodb://ivanmari_db_user:" + encodedPassword + "@ac-o3xoy7i-shard-00-00.uixnd5r.mongodb.net:27017,ac-o3xoy7i-shard-00-01.uixnd5r.mongodb.net:27017,ac-o3xoy7i-shard-00-02.uixnd5r.mongodb.net:27017/?ssl=true&replicaSet=atlas-eppj7b-shard-0&authSource=admin&appName=Odontorecords";
         }
 

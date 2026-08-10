@@ -79,40 +79,49 @@ export class PracticeEdit implements OnChanges{
 	
 	processForm() {
 		this.processStatusMsg = "";
+		if(!this.practice) {
+			return;
+		}
+
 		if(this.isUpdate)
 		{
 			console.log("Updating practice");
-			
-			if(this.practice){
-				this.patientService.updateFacePractice(this.practice, this.patientId, this.tooth, this.face).subscribe(err => this.processError = !err);
-			}		
+			this.patientService.updateFacePractice(this.practice, this.patientId, this.tooth, this.face)
+				.subscribe(this.formObserver());
 		}
 		else
 		{
 			console.log("Adding practice");
-		
-			if(this.practice){
-				this.patientService.addFacePractice(this.practice, this.patientId, this.tooth, this.face).subscribe(err => this.processError = !err);
-				this.practice = null;
+			this.patientService.addFacePractice(this.practice, this.patientId, this.tooth, this.face)
+				.subscribe(this.formObserver(() => this.practice = null));
+		}
+	}
+
+	private formObserver(onSuccess?: () => void) {
+		return {
+			next: (ok: boolean) => {
+				this.processError = !ok;
+				this.processStatusMsg = ok ? "Form data processed successfuly"
+										  : "An error occurred, form processing failed";
+				if (ok && onSuccess) {
+					onSuccess();
+				}
+			},
+			error: (error: any) => {
+				console.error("Practice request failed", error);
+				this.processError = true;
+				this.errorMessage = error?.message || "Server error";
+				this.processStatusMsg = "An error occurred, form processing failed: " + this.errorMessage;
 			}
-		}
-		
-		//TODO This message is not shown
-		if(this.processError)
-		{
-			this.processStatusMsg = "An error occurred, form processing failed";
-		}
-		else
-		{
-			this.processStatusMsg = "Form data processed successfuly";
-		}
+		};
 	}
 	
 	deletePractice() {
 		console.log("Deleting practice");
 		this.processStatusMsg = "";
 		if(this.practice){
-			this.patientService.deleteFacePractice(this.practice.id, this.patientId, this.tooth, this.face).subscribe(err => this.processError = !err);
+			this.patientService.deleteFacePractice(this.practice.id, this.patientId, this.tooth, this.face)
+				.subscribe(this.formObserver());
 		}
 	}
 	

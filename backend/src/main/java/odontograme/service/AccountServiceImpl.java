@@ -79,20 +79,13 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
-    public void removeCharge(Optional<Charge> charge) throws InstallmentPresentException {
-        try {
-            Charge c = charge.orElseThrow(ChargeIdNotFoundException::new);
-            Iterable<Installment> installments = installmentRepository.findByChargeId(c.getId().toString());
-            if (installments.iterator().hasNext()) {
-                throw new InstallmentPresentException();
-            } else {
-                chargeRepository.delete(c);
-            }
+    public void removeCharge(Optional<Charge> charge) throws InstallmentPresentException, ChargeIdNotFoundException {
+        Charge c = charge.orElseThrow(ChargeIdNotFoundException::new);
+        Iterable<Installment> installments = installmentRepository.findByChargeId(c.getId().toString());
+        if (installments.iterator().hasNext()) {
+            throw new InstallmentPresentException(c.getId().toString());
         }
-        catch(ChargeIdNotFoundException e)
-        {
-            //Charge not found, do nothing
-        }
+        chargeRepository.delete(c);
     }
 
     @Override

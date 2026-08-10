@@ -1,8 +1,9 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
+import { Observable } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { DentalSupply } from './inventory';
+import { handleHttpError } from './http-error';
 
 @Injectable({
   providedIn: 'root'
@@ -31,9 +32,6 @@ export class InventoryService {
   }
 
   private handleError(error: any) {
-    console.error("An error occurred in InventoryService", error);
-    let errMsg = (error.message) ? error.message :
-      error.status ? `${error.status} - ${error.statusText}` : 'Server error';
-    return throwError(() => new Error(errMsg));
+    return handleHttpError('Inventory service request')(error);
   }
 }

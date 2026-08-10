@@ -1,6 +1,7 @@
 package odontograme.service;
 
 import odontograme.patientrecords.Practice;
+import odontograme.patientrecords.exceptions.InvalidToothIdException;
 import odontograme.patientrecords.exceptions.PatientIdNotFoundException;
 import odontograme.patientrecords.Patient;
 import odontograme.patientrecords.odontogram.Mouth;
@@ -8,11 +9,15 @@ import odontograme.patientrecords.odontogram.Tooth;
 import odontograme.patientrecords.odontogram.ToothFace;
 import odontograme.patientrecords.odontogram.ToothStatusEvent;
 import odontograme.repository.*;
+import odontograme.rest.exceptions.InvalidInputException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
+import java.security.InvalidKeyException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -21,6 +26,9 @@ import java.util.Optional;
 
 @Service
 public class PatientServiceImpl implements PatientService {
+
+    private static final Logger log = LoggerFactory.getLogger(PatientServiceImpl.class);
+
     @Autowired
     private PatientRepository patientRepository;
 
@@ -72,7 +80,7 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public void addPatient(Optional<Patient> patient) {
-        patient.ifPresent(patientRepository::save);
+        patientRepository.save(patient.orElseThrow(() -> new InvalidInputException("Patient data is missing from the request")));
     }
 
     @Override
@@ -89,67 +97,81 @@ public class PatientServiceImpl implements PatientService {
 
     @Override
     public void updatePatient(Optional<Patient> patient) {
-        patient.ifPresent(p -> {
-            Patient existingPatient = patientRepository.findById(p.getIdStr()).orElseThrow(PatientIdNotFoundException::new);
+        Patient p = patient.orElseThrow(() -> new InvalidInputException("Patient data is missing from the request"));
+        Patient existingPatient = patientRepository.findById(p.getIdStr())
+                .orElseThrow(() -> new PatientIdNotFoundException(p.getIdStr()));
 
-            existingPatient.setDni(p.getDni());
-            existingPatient.setFirstName(p.getFirstName());
-            existingPatient.setLastName(p.getLastName());
-            p.getAddress().ifPresent(existingPatient::setAddress);
-            existingPatient.setSocialSecurityOrg(p.getSocialSecurityOrg());
-            existingPatient.setSocialId(p.getSocialId());
-            existingPatient.setBirthday(p.getBirthday());
-            existingPatient.setGender(p.getGender());
-            existingPatient.setPhone(p.getPhone());
-            existingPatient.setComments(p.getComments());
-            existingPatient.setFirstVisit(p.getFirstVisit());
+        existingPatient.setDni(p.getDni());
+        existingPatient.setFirstName(p.getFirstName());
+        existingPatient.setLastName(p.getLastName());
+        p.getAddress().ifPresent(existingPatient::setAddress);
+        existingPatient.setSocialSecurityOrg(p.getSocialSecurityOrg());
+        existingPatient.setSocialId(p.getSocialId());
+        existingPatient.setBirthday(p.getBirthday());
+        existingPatient.setGender(p.getGender());
+        existingPatient.setPhone(p.getPhone());
+        existingPatient.setComments(p.getComments());
+        existingPatient.setFirstVisit(p.getFirstVisit());
 
-            patientRepository.save(existingPatient);
-        });
+        patientRepository.save(existingPatient);
     }
 
     @Override
     public void updateToothStatus(String patientId, int toothId, Tooth.ToothStatus status, boolean planned, Instant date) {
-        patientRepository.findById(patientId).ifPresent(patient -> {
-            if (date == null) {
-                // Legacy behavior: update current mouth state directly
-                try {
-                    Tooth tooth = patient.getMouth().getToothByID(toothId);
-                    tooth.setStatus(status);
-                    tooth.setPlanned(planned);
-                } catch (Exception e) {}
-            } else {
-                patient.getStatusHistory().add(new ToothStatusEvent(date, toothId, status, planned));
-            }
-            patientRepository.save(patient);
-        });
+        Patient patient = findPatientOrThrow(patientId);
+        if (date == null) {
+            // Legacy behavior: update current mouth state directly
+            Tooth tooth = getToothOrThrow(patient.getMouth(), toothId);
+            tooth.setStatus(status);
+            tooth.setPlanned(planned);
+        } else {
+            patient.getStatusHistory().add(new ToothStatusEvent(date, toothId, status, planned));
+        }
+        patientRepository.save(patient);
     }
 
     @Override
     public void updateToothFacesStatus(String patientId, int toothId, List<ToothStatusEvent> events) {
-        patientRepository.findById(patientId).ifPresent(patient -> {
-            patient.getStatusHistory().addAll(events);
-            patientRepository.save(patient);
-        });
+        Patient patient = findPatientOrThrow(patientId);
+        patient.getStatusHistory().addAll(events);
+        patientRepository.save(patient);
     }
 
     @Override
     public void updateToothFaceStatus(String patientId, int toothId, String faceName, boolean filled, boolean planned, Instant date) {
-        patientRepository.findById(patientId).ifPresent(patient -> {
-            Tooth.ToothFaceName faceEnum = Tooth.ToothFaceName.valueOf(faceName);
-            if (date == null) {
-                // Legacy behavior
-                try {
-                    Tooth tooth = patient.getMouth().getToothByID(toothId);
-                    ToothFace face = tooth.getFace(faceEnum);
-                    face.setFilled(filled);
-                    face.setPlanned(planned);
-                } catch (Exception e) {}
-            } else {
-                patient.getStatusHistory().add(new ToothStatusEvent(date, toothId, faceEnum, filled, planned));
-            }
-            patientRepository.save(patient);
-        });
+        Patient patient = findPatientOrThrow(patientId);
+        Tooth.ToothFaceName faceEnum = parseFaceName(faceName);
+        if (date == null) {
+            // Legacy behavior
+            Tooth tooth = getToothOrThrow(patient.getMouth(), toothId);
+            ToothFace face = tooth.getFace(faceEnum);
+            face.setFilled(filled);
+            face.setPlanned(planned);
+        } else {
+            patient.getStatusHistory().add(new ToothStatusEvent(date, toothId, faceEnum, filled, planned));
+        }
+        patientRepository.save(patient);
+    }
+
+    private Patient findPatientOrThrow(String patientId) {
+        return patientRepository.findById(patientId)
+                .orElseThrow(() -> new PatientIdNotFoundException(patientId));
+    }
+
+    private Tooth getToothOrThrow(Mouth mouth, int toothId) {
+        try {
+            return mouth.getToothByID(toothId);
+        } catch (InvalidKeyException e) {
+            throw new InvalidToothIdException(toothId, e);
+        }
+    }
+
+    private Tooth.ToothFaceName parseFaceName(String faceName) {
+        try {
+            return Tooth.ToothFaceName.valueOf(faceName);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new InvalidInputException("Invalid tooth face name: " + faceName, e);
+        }
     }
 
     @Override
@@ -193,6 +215,7 @@ public class PatientServiceImpl implements PatientService {
     private void applyStatusEventToMouth(Mouth mouth, ToothStatusEvent event) {
         try {
             Tooth tooth = mouth.getToothByID(event.getToothId());
+
             if (event.getStatus() != null) {
                 tooth.setStatus(event.getStatus());
                 tooth.setPlanned(event.isPlanned());
@@ -211,8 +234,10 @@ public class PatientServiceImpl implements PatientService {
                     face.setPlanned(event.isPlanned());
                 }
             }
-        } catch (Exception e) {
-            // Ignore invalid tooth IDs
+        } catch (InvalidKeyException e) {
+            // Stored history may reference teeth that are not part of this mouth; skip the
+            // event so the rest of the odontogram can still be rebuilt, but make it visible.
+            log.warn("Skipping status event with unknown tooth id {}", event.getToothId(), e);
         }
     }
 
@@ -262,8 +287,8 @@ public class PatientServiceImpl implements PatientService {
                         // Other practices like Cleaning or RootCanal don't necessarily change the tooth status in the odontogram for now
                         break;
                 }
-            } catch (Exception e) {
-                // Ignore invalid tooth IDs
+            } catch (InvalidKeyException e) {
+                log.warn("Skipping practice {} for unknown tooth id {}", practice.getId(), ap.toothNumber, e);
             }
         }
     }
