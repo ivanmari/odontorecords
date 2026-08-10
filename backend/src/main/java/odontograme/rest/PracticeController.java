@@ -1,6 +1,7 @@
 package odontograme.rest;
 
 import odontograme.patientrecords.Practice;
+import odontograme.rest.support.ResourceLocations;
 import odontograme.service.PracticeService;
 import odontograme.viewmodel.patientrecordview.PracticeRest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,9 +9,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
-
-import java.net.URI;
 
 @CrossOrigin
 @RestController
@@ -31,10 +29,7 @@ public class PracticeController {
         practiceService.addPractice(practice);
 
         if (practice.getId() != null) {
-            URI location = ServletUriComponentsBuilder
-                    .fromCurrentRequest().path("/{id}")
-                    .buildAndExpand(practice.getId()).toUri();
-            return ResponseEntity.created(location).build();
+            return ResourceLocations.created(practice.getId());
         } else {
             return ResponseEntity.notFound().build();
         }

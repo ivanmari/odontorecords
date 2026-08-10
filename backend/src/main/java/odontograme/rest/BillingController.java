@@ -8,6 +8,7 @@ import odontograme.bookkeeping.exceptions.InstallmentPresentException;
 import odontograme.bookkeeping.exceptions.InstallmentIdNotFoundException;
 import odontograme.patientrecords.exceptions.PatientIdNotFoundException;
 import odontograme.patientrecords.Patient;
+import odontograme.rest.support.ResourceLocations;
 import odontograme.viewmodel.bookkeepingview.AccountStat;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -15,9 +16,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
-
-import java.net.URI;
 
 @CrossOrigin
 @RestController
@@ -69,11 +67,7 @@ public class BillingController {
         installmentFromRest.setPatientId(patientId);
         accountService.addInstallment(installmentFromRest);
 
-        URI location = ServletUriComponentsBuilder
-                .fromCurrentRequest().path("/{id}")
-                .buildAndExpand(patient.getDni()).toUri();
-
-        responseEntity = ResponseEntity.created(location).build();
+        responseEntity = ResourceLocations.created(patient.getDni());
 
         return responseEntity;
     }

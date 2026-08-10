@@ -15,6 +15,7 @@ import { MouthData } from './mouthdata'
 import { Tooth } from './mouthdata'
 import { ToothFace } from './mouthdata' 
 import { ToothDetails } from './tooth-details.component'
+import { toothFaceColor, toothMarkerColor, HEALTHY_COLOR } from './tooth-colors'
 
 @Component({
   selector: 'mouth',
@@ -180,35 +181,16 @@ export class Mouth
 
 	getToothColor(toothId: number): string {
 		let tooth: Tooth = this.getTooth(toothId);
-		if (tooth && tooth.planned) {
-			return 'blue';
-		}
-		return 'red';
+		return toothMarkerColor(!!(tooth && tooth.planned));
 	}
 		
 	getFaceColor(toothNum: number, faceToPaint: string): string
 	{
-		let color: string = "white";
-		if(this.mouthData){	
-			let tooth = this.getTooth(toothNum);
-			if (!tooth || !tooth.faces) return color;
+		let tooth: Tooth = this.getTooth(toothNum);
+		if (!tooth || !tooth.faces) return HEALTHY_COLOR;
 
-			let faces: ToothFace[] = tooth.faces;
-			
-			for( let face of faces)
-			{
-				if(faceToPaint === face.faceName)
-				{
-					if (face.filled) {
-						const isPlanned = !!face.planned;
-						return isPlanned ? 'blue' : 'red';
-					}
-					color = face.color || "white";
-				}
-			}
-		}
-		
-		return color;
+		let face: ToothFace = tooth.faces.filter(f => faceToPaint === f.faceName).pop();
+		return face ? toothFaceColor(face) : HEALTHY_COLOR;
 	}
 	
 	

@@ -8,6 +8,7 @@ import odontograme.patientrecords.odontogram.Tooth;
 import odontograme.patientrecords.odontogram.ToothFace;
 import odontograme.patientrecords.odontogram.ToothStatusEvent;
 import odontograme.repository.*;
+import odontograme.service.odontogram.ToothStateChanges;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -194,22 +195,9 @@ public class PatientServiceImpl implements PatientService {
         try {
             Tooth tooth = mouth.getToothByID(event.getToothId());
             if (event.getStatus() != null) {
-                tooth.setStatus(event.getStatus());
-                tooth.setPlanned(event.isPlanned());
-                if (event.getStatus() == Tooth.ToothStatus.Removed ||
-                    event.getStatus() == Tooth.ToothStatus.Implant ||
-                    event.getStatus() == Tooth.ToothStatus.Crown) {
-                    clearFaces(tooth);
-                }
+                ToothStateChanges.applyStatus(tooth, event.getStatus(), event.isPlanned());
             } else if (event.getFace() != null) {
-                if (tooth.getStatus() == Tooth.ToothStatus.Healthy ||
-                    tooth.getStatus() == Tooth.ToothStatus.Caries ||
-                    tooth.getStatus() == Tooth.ToothStatus.Filling) {
-                    tooth.setStatus(Tooth.ToothStatus.Filling);
-                    ToothFace face = tooth.getFace(event.getFace());
-                    face.setFilled(event.getFilled());
-                    face.setPlanned(event.isPlanned());
-                }
+                ToothStateChanges.applyFilling(tooth, List.of(event.getFace()), event.getFilled(), event.isPlanned());
             }
         } catch (Exception e) {
             // Ignore invalid tooth IDs
@@ -225,37 +213,21 @@ public class PatientServiceImpl implements PatientService {
 
                 switch (practice.getCode()) {
                     case Extraction:
-                        tooth.setStatus(Tooth.ToothStatus.Removed);
-                        tooth.setPlanned(isPlanned);
-                        clearFaces(tooth);
+                        ToothStateChanges.applyStatus(tooth, Tooth.ToothStatus.Removed, isPlanned);
                         break;
                     case Implant:
-                        tooth.setStatus(Tooth.ToothStatus.Implant);
-                        tooth.setPlanned(isPlanned);
-                        clearFaces(tooth);
+                        ToothStateChanges.applyStatus(tooth, Tooth.ToothStatus.Implant, isPlanned);
                         break;
                     case Crown:
-                        tooth.setStatus(Tooth.ToothStatus.Crown);
-                        tooth.setPlanned(isPlanned);
-                        clearFaces(tooth);
+                        ToothStateChanges.applyStatus(tooth, Tooth.ToothStatus.Crown, isPlanned);
                         break;
                     case FillingFront:
                     case FillingBack:
-                        if (tooth.getStatus() == Tooth.ToothStatus.Healthy ||
-                            tooth.getStatus() == Tooth.ToothStatus.Caries ||
-                            tooth.getStatus() == Tooth.ToothStatus.Filling) {
-                            tooth.setStatus(Tooth.ToothStatus.Filling);
-                            for (Tooth.ToothFaceName faceName : ap.faces) {
-                                ToothFace face = tooth.getFace(faceName);
-                                face.setFilled(true);
-                                face.setPlanned(isPlanned);
-                            }
-                        }
+                        ToothStateChanges.applyFilling(tooth, ap.faces, true, isPlanned);
                         break;
                     case Bridge:
                         if (ap.bridgeStatus != null) {
-                            tooth.setStatus(ap.bridgeStatus);
-                            tooth.setPlanned(isPlanned);
+                            ToothStateChanges.applyStatus(tooth, ap.bridgeStatus, isPlanned);
                         }
                         break;
                     default:
@@ -265,13 +237,6 @@ public class PatientServiceImpl implements PatientService {
             } catch (Exception e) {
                 // Ignore invalid tooth IDs
             }
-        }
-    }
-
-    private void clearFaces(Tooth tooth) {
-        for (ToothFace face : tooth.getFaces()) {
-            face.setFilled(false);
-            face.setPlanned(false);
         }
     }
 }

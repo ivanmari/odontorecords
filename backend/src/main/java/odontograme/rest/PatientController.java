@@ -8,6 +8,9 @@ import odontograme.patientrecords.odontogram.Mouth;
 import odontograme.patientrecords.odontogram.Tooth;
 import odontograme.patientrecords.odontogram.ToothStatusEvent;
 import odontograme.repository.PracticeCodesRepository;
+import odontograme.rest.exceptions.InvalidDateFormatException;
+import odontograme.rest.support.RequestDates;
+import odontograme.rest.support.ResourceLocations;
 import odontograme.service.PracticeService;
 import odontograme.viewmodel.patientrecordview.PatientBasicInfo;
 import odontograme.viewmodel.patientrecordview.PatientFullInfo;
@@ -17,9 +20,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
-import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -46,16 +47,17 @@ class PatientController {
 
     @RequestMapping(value = "/patients", method = RequestMethod.GET)
     public Page<PatientBasicInfo> getAllPatients(Pageable pageable) {
-        Page<Patient> patients_page = patientService.findAll(pageable);
-        List<PatientBasicInfo> patients_basic = patients_page.getContent().stream().map(PatientBasicInfo::new).collect(Collectors.toList());
-        return new PageImpl<PatientBasicInfo>(patients_basic, pageable, patients_page.getTotalElements() );
+        return toBasicInfoPage(patientService.findAll(pageable), pageable);
     }
 
     @RequestMapping(value = "/patient", method = RequestMethod.GET)
     public Page<PatientBasicInfo> getPatientsByLastName(@RequestParam(value="name", defaultValue="") String name, Pageable pageable) {
-        Page<Patient> patient_info_page = patientService.findByLastNameLike(name, pageable);
-        List<PatientBasicInfo> patients_info = patient_info_page.getContent().stream().map(PatientBasicInfo::new).collect(Collectors.toList());
-        return new PageImpl<PatientBasicInfo>(patients_info, pageable, patient_info_page.getTotalElements() );
+        return toBasicInfoPage(patientService.findByLastNameLike(name, pageable), pageable);
+    }
+
+    private Page<PatientBasicInfo> toBasicInfoPage(Page<Patient> patients, Pageable pageable) {
+        List<PatientBasicInfo> basicInfo = patients.getContent().stream().map(PatientBasicInfo::new).collect(Collectors.toList());
+        return new PageImpl<>(basicInfo, pageable, patients.getTotalElements());
     }
 
     @RequestMapping(value = "/patient/{id}", method = RequestMethod.GET)
@@ -85,11 +87,7 @@ class PatientController {
         if (patientFullInfo != null) {
             patientService.addPatient(patientFullInfo.getPatient(accountService,practiceService));
 
-            URI location = ServletUriComponentsBuilder
-                    .fromCurrentRequest().path("/{id}")
-                    .buildAndExpand(patientFullInfo.getId()).toUri();
-
-            responseEntity = ResponseEntity.created(location).build();
+            responseEntity = ResourceLocations.created(patientFullInfo.getId());
         }
         return responseEntity;
     }
@@ -101,39 +99,21 @@ class PatientController {
         if (patientFullInfo != null) {
             patientService.updatePatient(patientFullInfo.getPatient(accountService, practiceService));
 
-            URI location = ServletUriComponentsBuilder
-                    .fromCurrentRequest().path("/{id}")
-                    .buildAndExpand(patientFullInfo.getId()).toUri();
-
-            responseEntity = ResponseEntity.created(location).build();
+            responseEntity = ResourceLocations.created(patientFullInfo.getId());
         }
         return responseEntity;
     }
 
     @RequestMapping(value = "/patient/{patientId}/tooth/{toothId}/status", method = RequestMethod.PUT)
     public ResponseEntity<?> updateToothStatus(@PathVariable String patientId, @PathVariable int toothId, @RequestParam Tooth.ToothStatus status, @RequestParam boolean planned, @RequestParam(required = false) String date) {
-        Instant instant = null;
-        if (date != null && !date.isEmpty()) {
-            try {
-                instant = Instant.parse(date);
-            } catch (Exception e) {
-                return ResponseEntity.badRequest().body("Invalid date format. Expected ISO-8601.");
-            }
-        }
+        Instant instant = RequestDates.parseOptionalInstant(date);
         patientService.updateToothStatus(patientId, toothId, status, planned, instant);
         return ResponseEntity.ok().build();
     }
 
     @RequestMapping(value = "/patient/{patientId}/tooth/{toothId}/face/{faceName}", method = RequestMethod.PUT)
     public ResponseEntity<?> updateToothFaceStatus(@PathVariable String patientId, @PathVariable int toothId, @PathVariable String faceName, @RequestParam boolean filled, @RequestParam boolean planned, @RequestParam(required = false) String date) {
-        Instant instant = null;
-        if (date != null && !date.isEmpty()) {
-            try {
-                instant = Instant.parse(date);
-            } catch (Exception e) {
-                return ResponseEntity.badRequest().body("Invalid date format. Expected ISO-8601.");
-            }
-        }
+        Instant instant = RequestDates.parseOptionalInstant(date);
         patientService.updateToothFaceStatus(patientId, toothId, faceName, filled, planned, instant);
         return ResponseEntity.ok().build();
     }
@@ -142,6 +122,11 @@ class PatientController {
     public ResponseEntity<?> updateToothFacesStatus(@PathVariable String patientId, @PathVariable int toothId, @RequestBody List<ToothStatusEvent> events) {
         patientService.updateToothFacesStatus(patientId, toothId, events);
         return ResponseEntity.ok().build();
+    }
+
+    @ExceptionHandler(InvalidDateFormatException.class)
+    public ResponseEntity<String> handleInvalidDateFormat(InvalidDateFormatException e) {
+        return ResponseEntity.badRequest().body(e.getMessage());
     }
 
     public void setPracticeCodesRepository(PracticeCodesRepository practiceCodesRepository) {
