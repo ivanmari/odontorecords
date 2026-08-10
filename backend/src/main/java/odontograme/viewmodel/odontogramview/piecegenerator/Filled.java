@@ -11,7 +11,11 @@ import static odontograme.patientrecords.Practice.Code.FillingFront;
 
 public class Filled extends Piece {
 
-    private Map<Tooth.ToothFaceName,Tooth.ToothFaceColor> faces;
+    private final Map<Tooth.ToothFaceName,Tooth.ToothFaceColor> faces = new EnumMap<>(Tooth.ToothFaceName.class);
+
+    public Map<Tooth.ToothFaceName,Tooth.ToothFaceColor> getFaces() {
+        return faces;
+    }
 
     private void paintFaces(Practice practice) {
         List<Tooth.ToothFaceName> affectedFaces = practice.getAffectedFaceNames();
